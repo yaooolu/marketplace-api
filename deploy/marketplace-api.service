@@ -1,0 +1,33 @@
+[Unit]
+Description=Marketplace API (FastAPI + RabbitMQ)
+After=network.target
+# 如果 RabbitMQ 也在同一台机器上跑：
+# After=network.target rabbitmq-server.service
+# Requires=rabbitmq-server.service
+
+[Service]
+Type=simple
+User=luisyao
+Group=luisyao
+WorkingDirectory=/home/luisyao/tmo_project/marketplace-api
+
+# 用 venv 里的 gunicorn，避免依赖系统 python
+ExecStart=/home/luisyao/tmo_project/marketplace-api/.venv/bin/gunicorn app.main:app -c gunicorn.conf.py
+
+# 让 pydantic-settings 读到 .env
+EnvironmentFile=/home/luisyao/tmo_project/marketplace-api/.env
+
+Restart=always
+RestartSec=3
+
+# 优雅停机：给 gunicorn 30s 处理在飞的请求
+KillSignal=SIGTERM
+TimeoutStopSec=35
+
+# 日志走 journald
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=marketplace-api
+
+[Install]
+WantedBy=multi-user.target
