@@ -90,6 +90,19 @@ async def submit_search_items(
 
 
 @router.get(
+    "/async/list/items",
+    response_model=TaskSubmitResponse,
+    summary="[异步] 提交分类列表任务",
+)
+async def submit_list_items(
+    target_url: str = Query(...),
+    service: ShopeeService = Depends(get_service),
+) -> TaskSubmitResponse:
+    task_id = await service.submit("list_items", {"target_url": target_url})
+    return _submit_response(task_id)
+
+
+@router.get(
     "/async/item_detail",
     response_model=TaskSubmitResponse,
     summary="[异步] 提交商品详情任务",

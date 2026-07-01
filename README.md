@@ -13,7 +13,7 @@ client ──HTTP──▶ marketplace-api ──amqp──▶ RabbitMQ ──am
 | 模式 | 路径 | 行为 |
 | --- | --- | --- |
 | 同步 RPC | `GET /shopee/*` | HTTP 阻塞等待，直到爬虫返回结果或超时（默认 60s） |
-| 异步任务 | `GET /async/*` + `GET /tasks/{task_id}` | 立即返回 `task_id`，客户端凭 ID 轮询结果 |
+| 异步任务 | `GET /async/shopee/*` / `GET /async/lazada/*` + `GET /tasks/{task_id}` | 立即返回 `task_id`，客户端凭 ID 轮询结果 |
 
 ## 运行
 
@@ -65,6 +65,7 @@ docker run --rm -p 8000:8000 --env-file .env marketplace-api
 | 店铺信息 | `GET /shopee/shop/shop_info?site=my&shop_id=140500145` |
 | 关键词搜索 | `GET /shopee/search/items?site=my&keyword=iphone&by=relevancy&order=desc&page=1` |
 | 店内关键词搜索 | `GET /shopee/search/items?site=my&keyword=iphone&by=relevancy&order=desc&page=1&shop_id=140500145` |
+| 分类列表（直接传 URL） | `GET /shopee/list/items?site=sg&target_url=https://shopee.sg/Team-Sports-Equipment-cat.11012018.11012182?...` |
 | 商品详情 | `GET /shopee/item_detail?site=sg&item_id=4457387648&shop_id=318043109` |
 
 ### 异步任务
@@ -73,10 +74,15 @@ docker run --rm -p 8000:8000 --env-file .env marketplace-api
 
 | 用途 | 提交接口 |
 | --- | --- |
-| 店铺商品列表 | `GET /async/shop/items` |
-| 店铺信息 | `GET /async/shop/shop_info` |
-| 关键词搜索 | `GET /async/search/items` |
-| 商品详情 | `GET /async/item_detail` |
+| Shopee 店铺商品列表 | `GET /async/shopee/shop/items` |
+| Shopee 店铺信息 | `GET /async/shopee/shop/shop_info` |
+| Shopee 关键词搜索 | `GET /async/shopee/search/items` |
+| Shopee 分类列表（直接传 URL） | `GET /async/shopee/list/items?site=sg&target_url=https://shopee.sg/Team-Sports-Equipment-cat.11012018.11012182?...` |
+| Shopee 商品详情 | `GET /async/shopee/item_detail` |
+| Lazada 店铺商品列表 | `GET /async/lazada/shop/items` |
+| Lazada 店铺信息 | `GET /async/lazada/shop/shop_info` |
+| Lazada 关键词搜索 | `GET /async/lazada/search/items` |
+| Lazada 商品详情 | `GET /async/lazada/item_detail` |
 
 提交后返回：
 
@@ -85,6 +91,8 @@ docker run --rm -p 8000:8000 --env-file .env marketplace-api
 ```
 
 轮询：`GET /tasks/{task_id}`，返回 `status=pending | success | failed`。
+
+兼容性说明：旧的 Shopee 异步路径 `/async/*` 仍保留，但文档与后续新增能力统一使用 `/async/shopee/*`。
 
 ## 爬虫端对接（消息协议）
 
@@ -116,7 +124,8 @@ Body（UTF-8 JSON）：
   },
   "url": "https://shopee.com.my/api/v4/shop/search_items?...",
   "callback_mode": "rpc",
-  "timestamp": 1734924800.123
+  "timestamp": 1734924800.123,
+  "published_at": 1734924800.456
 }
 ```
 
@@ -125,11 +134,12 @@ Body（UTF-8 JSON）：
 | 字段 | 说明 |
 | --- | --- |
 | `task_id` | 任务唯一 ID（UUID4），同时是 AMQP correlation_id |
-| `task_type` | `shop_items` / `shop_info` / `search_items` / `item_detail` |
+| `task_type` | `shop_items` / `shop_info` / `search_items` / `item_detail` / `list_items` |
 | `params` | 客户端原始参数。爬虫可以基于此自行拼请求 |
-| `url` | API 已预拼好的 Shopee 内部接口 URL，爬虫可直接使用 |
+| `url` | API 已预拼好的 Shopee 内部接口 URL，或 `list_items` 直接传入的 `target_url` |
 | `callback_mode` | `rpc` 表示同步，`queue` 表示异步。爬虫处理上没有区别——一律按 `reply_to` 回写即可 |
 | `timestamp` | 任务提交时的 Unix 时间戳（秒） |
+| `published_at` | 实际发布到 RabbitMQ 时的 Unix 时间戳（秒） |
 
 ### 结果消息（爬虫 → API）
 

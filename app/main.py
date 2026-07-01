@@ -13,7 +13,7 @@ from fastapi import FastAPI
 
 from app.config import get_settings
 from app.core.rabbitmq import RabbitMQClient
-from app.routers import lazada, shopee, tasks
+from app.routers import async_tasks, lazada, shopee
 from app.services.lazada_service import LazadaService
 from app.services.shopee_service import ShopeeService
 
@@ -53,7 +53,7 @@ app = FastAPI(
 
 app.include_router(shopee.router)
 app.include_router(lazada.router)
-app.include_router(tasks.router)
+app.include_router(async_tasks.router)
 
 
 @app.get("/healthz", tags=["meta"], summary="健康检查")

@@ -3,7 +3,7 @@ from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field
 
 
-TaskType = Literal["shop_items", "shop_info", "search_items", "item_detail"]
+TaskType = Literal["shop_items", "shop_info", "search_items", "item_detail", "list_items"]
 ResultStatus = Literal["success", "failed"]
 
 

@@ -83,7 +83,17 @@ class RabbitMQClient:
 
     async def _publish(self, task: dict[str, Any], routing_key: Optional[str] = None) -> None:
         assert self.channel is not None, "RabbitMQClient not connected"
-        body = json.dumps(task, ensure_ascii=False).encode("utf-8")
+        message_task = dict(task)
+        message_task["published_at"] = time.time()
+        resolved_routing_key = routing_key or self.settings.rabbitmq_task_queue
+        logger.info(
+            "Publishing task task_id=%s task_type=%s routing_key=%s callback_mode=%s",
+            message_task.get("task_id"),
+            message_task.get("task_type"),
+            resolved_routing_key,
+            message_task.get("callback_mode"),
+        )
+        body = json.dumps(message_task, ensure_ascii=False).encode("utf-8")
         message = aio_pika.Message(
             body=body,
             content_type="application/json",
@@ -92,7 +102,7 @@ class RabbitMQClient:
             delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
         )
         await self.channel.default_exchange.publish(
-            message, routing_key=routing_key or self.settings.rabbitmq_task_queue
+            message, routing_key=resolved_routing_key
         )
 
     async def submit_rpc(

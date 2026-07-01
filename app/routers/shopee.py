@@ -99,6 +99,20 @@ async def search_items(
 
 
 @router.get(
+    "/list/items",
+    response_model=ShopeeResponse,
+    summary="分类列表抓取",
+    description="直接提交完整的 Shopee 分类列表 URL 给爬虫执行。",
+)
+async def list_items(
+    site: str = Query(..., description="站点代码：my/sg/id/th/vn/ph/tw/br/mx", examples=["sg"]),
+    target_url: str = Query(..., description="完整 Shopee 分类列表 URL"),
+    service: ShopeeService = Depends(get_service),
+) -> ShopeeResponse:
+    return await _run_rpc(service, "list_items", {"site": site, "target_url": target_url})
+
+
+@router.get(
     "/item_detail",
     response_model=ShopeeResponse,
     summary="商品详情",

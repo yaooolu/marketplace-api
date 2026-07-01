@@ -33,6 +33,9 @@ def _base(site: str) -> str:
 
 
 def build_url(task_type: str, params: dict[str, Any]) -> str:
+    if task_type == "list_items":
+        return str(params["target_url"])
+
     site = params.get("site", "sg")
     base = _base(site)
 
